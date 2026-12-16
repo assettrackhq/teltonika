@@ -375,7 +375,7 @@ func TestAVLErrors(t *testing.T) {
 		}
 	}
 
-	for _, codec := range []byte{Codec7, Codec12} {
+	for _, codec := range []byte{Codec12} {
 		bad := append([]byte(nil), data...)
 		bad[0] = codec
 		if err := (Decoder{}).Decode(&AVL{}, bad); !errors.Is(err, ErrCodec) {

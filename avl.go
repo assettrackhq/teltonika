@@ -78,6 +78,9 @@ func (d Decoder) Decode(dst *AVL, data []byte) error {
 		return ErrShort
 	}
 	codec := data[0]
+	if codec == Codec7 {
+		return d.decodeCodec7(dst, data)
+	}
 	spec, ok := avlCodecFor(codec)
 	if !ok {
 		return ErrCodec

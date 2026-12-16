@@ -45,6 +45,14 @@ type GPS struct {
 	Speed      uint16
 }
 
+// Cell is the GSM cell a Codec 7 record reports; zero in every other codec.
+type Cell struct {
+	LAC      uint16
+	ID       uint16
+	Signal   uint8
+	Operator uint32
+}
+
 // IO is one fixed-width IO element. Width is 1, 2, 4 or 8, the group it came in; the
 // value is not sign-extended, because only the ID table knows whether it is signed.
 type IO struct {
@@ -65,6 +73,7 @@ type Record struct {
 	Timestamp  uint64 // UTC milliseconds since 1970
 	Priority   uint8  // 0 low, 1 high, 2 panic
 	GPS        GPS
+	Cell       Cell   // Codec 7 only
 	EventID    uint16 // the IO that caused the record, 0 for a periodic one
 	Generation uint8  // Codec 16 only
 	IOs        []IO
