@@ -60,8 +60,6 @@ server/           the platform side over TCP and UDP
   session.go      Session: IMEI(), RemoteAddr(), Command(ctx, text), Data any
   udp.go          per-IMEI state for UDP, the packet-id echo
 cmd/fake-tracker  connects as a tracker and replays a capture or a generated route
-conformance/      its own go.mod: the library against alim-zanibekov/teltonika (MIT) and
-                  against the wiki and Traccar vectors
 testdata/         captures by model, `<model>/<name>.hex` beside `<name>.json`
 ```
 
@@ -429,11 +427,6 @@ the desk.
   vector at line 209, `eyeTemp1 = -11.87` at 213, `power = 12.873` on FTC880 at 230),
   the raw integer is asserted here (`0xFB5D` = −1187, `0x3249` = 12873), and the scaled
   value separately.
-- `conformance/` decodes with `alim-zanibekov/teltonika` every valid vector of a codec both
-  libraries support and compares records, so a disagreement between two independent
-  decoders is a failing test: Codec 8, 8 Extended and 16 records, Codec 12 to 15
-  messages. Codec 7, Codec 12 photos and Codec 13 with a type other than 0x06 are not
-  read by the other library.
 - Fuzzing over the TCP framer, the record decoder and the UDP header: no panic, no
   allocation sized by a declared length.
 
@@ -445,7 +438,7 @@ the desk.
    captures from live FMB and FMC trackers in `testdata/`, every packet's CRC checked.
 4. Codec 12 / 14 commands with `Session.Command`; Codec 13 / 15 messages.
 5. UDP.
-6. Traccar's vectors and `conformance/`; fuzzing.
+6. Traccar's vectors; fuzzing.
 7. Codec 12 photos; Codec 7.
 
 The first tag (`v0.1.0`) is after step 4: what FleetSight's gateway needs to take a

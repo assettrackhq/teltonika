@@ -18,8 +18,7 @@ A request with no bytes in it is hard to act on, and will wait.
 ## Rules of the house
 
 - **The library has no dependencies and never will.** `go.sum` must not appear in the root
-  module; CI fails if it does. Anything that needs an external package goes into
-  `conformance/`, which is a separate module for exactly that reason.
+  module; CI fails if it does.
 - **Decoding does not allocate.** Decoded fields alias the read buffer. If a change has to
   copy, say why in the commit.
 - **A fix comes with a test that fails without it.**
@@ -32,8 +31,7 @@ go vet ./...
 go test ./...
 ```
 
-CI runs the same commands. Once `cmd/` and `conformance/` exist, `go build ./cmd/...` and
-`cd conformance && go test ./...` join them.
+CI runs the same commands.
 
 ## Licence
 
