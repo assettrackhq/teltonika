@@ -46,7 +46,8 @@ crc.go            CRC-16/IBM (poly 0xA001 reflected, init 0x0000)
 frame.go          TCP: preamble, length, data field, CRC; UDP: channel header, AVL header
 avl.go            AVL records: Codec 7, 8, 8E, 16; GPS element; IO element groups.
                   AVL{Codec, Records []Record}; Record.Degrees() (lat, lon float64);
-                  Record.IO(id) (uint64, bool) for a 1-, 2-, 4- or 8-byte value;
+                  Record.IO(id) (v uint64, n int, ok bool) for a 1-, 2-, 4- or
+                  8-byte value, n its width in bytes;
                   Record.NX(id) ([]byte, bool) for a variable-length one
 command.go        Codec 12, 13, 14, 15: encode a command, decode a response or message
 photo.go          Codec 12 type 0x0D: photo header and chunk, the chunk request
@@ -141,10 +142,28 @@ handler returns an error, so the device keeps the records and sends them again. 
 sends the acknowledgement inside the decoder, before anything downstream stores the
 positions (`TeltonikaProtocolDecoder.java:691-703`); here the platform decides.
 
+Delivery is therefore at least once, never exactly once. A handler that takes longer than
+the device's Server Response Timeout (30 seconds on flespi's recommendation) returns `nil`
+for records the device has already given up on: they arrive again, on the same connection
+or on the next one, and an acknowledgement lost on the way back does the same. Records
+carry no id of their own. A platform drops a repeat by the IMEI and the record's
+timestamp, together with its priority and event IO ID when two records may share a
+millisecond. The library keeps no store, so it does not do this itself, and the fake
+tracker resends on a missing acknowledgement so a platform's tests see the repeat.
+
 A packet whose CRC does not match is not acknowledged and is handed to `OnBadPacket` with
 the bytes, so the platform can log it. Traccar does not read the CRC at all. Teltonika
 devices resend an unacknowledged packet after their own timeout, so refusing a damaged
 one costs a resend and keeps a corrupted record out.
+
+That holds only if every firmware computes the CRC the way the wiki says. Five of
+Traccar's inputs carry a CRC that does not match their bytes (see "Tests"), and whether
+they came off devices or were edited by hand is not known. A firmware that sent a wrong
+CRC would have every packet refused and resent forever, and none of its records would
+arrive. So the check is confirmed against captures from live FMB and FMC trackers before
+the first tag, see "Order". If a firmware family does send a wrong CRC, the check becomes
+a `Decoder` switch for that family, and the packets still go to `OnBadPacket` so the
+mismatch is seen.
 
 In AVL data the record count at the head and the one at the tail must agree (the wiki
 requires it); when they do not, the packet is treated as damaged. The two quantity bytes
@@ -269,7 +288,12 @@ written only after the IMEI is accepted and no AVL packet is waiting for its
 acknowledgement. One command is in flight per connection; a second waits. The answer
 carries no correlation id, so after a timeout the session does not send another command
 until the late answer has arrived and been dropped, or the connection has closed:
-otherwise the first command's answer would be read as the second's.
+otherwise the first command's answer would be read as the second's. A device that never
+answers would hold the connection there for good, since it keeps sending records and the
+connection never goes quiet, so the wait for a late answer is bounded by
+`Config.LateAnswer` (default 60 seconds). When it runs out the server closes the
+connection: the device reconnects with its next record, and the new session starts with
+no answer outstanding. Commands waiting behind the lost one return `ErrClosed`.
 `CommandIMEI` sends Codec 14 and returns `ErrWrongIMEI` on a nACK.
 
 The command text is the device's own SMS/GPRS command set (`setdigout`, `getparam`,
@@ -344,7 +368,10 @@ where they differ the published row wins and the difference is a test:
 | 195 + 196 | | driver id, 16 bytes over two IDs, FM6 |
 
 The width-dependent scale of 701–704 is why a row's multiplier can depend on the value's
-length, and `ids.Scale` takes the length.
+length, and `ids.Scale` takes the length. The length is the one the record carried, which
+is why `Record.IO` returns it beside the value: the same ID can arrive one byte wide from
+one sensor and two from another, and a `Signed` row is sign-extended from that width, so
+`0xFB5D` read as two bytes is −1187 and read as eight is 64349.
 
 The ID 78 iButton value is read little-endian and written as 16 hex digits
 (`readLongLE`, `%016X`); `ids` marks such rows so the value comes out the way the key
@@ -373,15 +400,16 @@ A refused IMEI over TCP gets `0x00` and the connection is closed by the server; 
 replies `0x00` but leaves the connection to time out. Closing it frees the slot and the
 device retries on its own schedule.
 
-Read and write deadlines, the maximum packet and the number of connections are all in
-`Config`. `Session.Data` is the platform's, as in jt808.
+Read and write deadlines, the wait for a late command answer, the maximum packet and the
+number of connections are all in `Config`. `Session.Data` is the platform's, as in jt808.
 
 ## Fake tracker
 
 `cmd/fake-tracker` connects to an address as an IMEI, sends a capture from `testdata/`
-or a generated route in Codec 8E, reports the acknowledgements, and answers Codec 12
-commands with a canned response. It is how the platform's tests and a local console see
-a Teltonika device without one on the desk.
+or a generated route in Codec 8E, reports the acknowledgements, resends a packet whose
+acknowledgement does not come, and answers Codec 12 commands with a canned response. It
+is how the platform's tests and a local console see a Teltonika device without one on
+the desk.
 
 ## Tests
 
@@ -411,7 +439,8 @@ a Teltonika device without one on the desk.
 
 1. CRC, TCP framing, Codec 8 / 8E / 16 records, the wiki vectors.
 2. `ids/` and its generator.
-3. `server/` over TCP with the handshake and the acknowledgement; `cmd/fake-tracker`.
+3. `server/` over TCP with the handshake and the acknowledgement; `cmd/fake-tracker`;
+   captures from live FMB and FMC trackers in `testdata/`, every packet's CRC checked.
 4. Codec 12 / 14 commands with `Session.Command`; Codec 13 / 15 messages.
 5. UDP.
 6. Traccar's vectors and `conformance/`; fuzzing.
