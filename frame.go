@@ -25,9 +25,10 @@ func Split(buf []byte, max int) (kind Kind, pkt, rest []byte, err error) {
 	if buf[0] == 0xFF {
 		return KindKeepAlive, buf[:1], buf[1:], nil
 	}
-	if len(buf) < 12 {
+	if len(buf) < 2 {
 		return KindNone, nil, buf, nil
 	}
+	// A data packet opens with four zero bytes, so two non-zero ones are an IMEI length.
 	if n := binary.BigEndian.Uint16(buf); n != 0 {
 		size := int(n) + 2
 		if size > max {
@@ -37,6 +38,9 @@ func Split(buf []byte, max int) (kind Kind, pkt, rest []byte, err error) {
 			return KindNone, nil, buf, nil
 		}
 		return KindIMEI, buf[:size], buf[size:], nil
+	}
+	if len(buf) < 12 {
+		return KindNone, nil, buf, nil
 	}
 	total := uint64(binary.BigEndian.Uint32(buf[4:8])) + 12
 	if total > uint64(max) {
@@ -58,15 +62,23 @@ func IMEI(pkt []byte) (string, error) {
 		return "", ErrLength
 	}
 	digits := pkt[2:]
-	if len(digits) == 0 {
+	if !validIMEI(digits) {
 		return "", ErrIMEI
 	}
-	for _, c := range digits {
-		if c < '0' || c > '9' {
-			return "", ErrIMEI
+	return string(digits), nil
+}
+
+// validIMEI is 15 or 16 ASCII digits: an IMEI, or an IMEISV, the widths Codec 14 can carry.
+func validIMEI[T string | []byte](imei T) bool {
+	if len(imei) != 15 && len(imei) != 16 {
+		return false
+	}
+	for i := 0; i < len(imei); i++ {
+		if imei[i] < '0' || imei[i] > '9' {
+			return false
 		}
 	}
-	return string(digits), nil
+	return true
 }
 
 // Data returns the data field of a data packet, after checking preamble, length and CRC.

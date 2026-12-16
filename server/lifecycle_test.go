@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"syscall"
 	"testing"
 	"time"
 
@@ -68,4 +69,35 @@ func TestShutdownClosesEverySession(t *testing.T) {
 	if len(gone) != 3 {
 		t.Fatalf("OnClose called %d times, want 3", len(gone))
 	}
+}
+
+// flakyListener fails its first Accept as a process out of descriptors does.
+type flakyListener struct {
+	net.Listener
+	failed bool
+}
+
+func (l *flakyListener) Accept() (net.Conn, error) {
+	if !l.failed {
+		l.failed = true
+		return nil, &net.OpError{Op: "accept", Net: "tcp", Err: syscall.EMFILE}
+	}
+	return l.Listener.Accept()
+}
+
+func TestServeOutlivesAcceptError(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := New(Config{})
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(&flakyListener{Listener: l}) }()
+	t.Cleanup(func() {
+		_ = srv.Close()
+		if err := <-served; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
+	})
+	login(t, &harness{srv, l.Addr().String()})
 }

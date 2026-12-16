@@ -261,3 +261,26 @@ func TestFrameAllocs(t *testing.T) {
 		t.Fatalf("Split+Data allocated %v times, want 0", allocs)
 	}
 }
+
+func TestFrameIMEIWidth(t *testing.T) {
+	packet := func(digits string) []byte {
+		return append(binary.BigEndian.AppendUint16(nil, uint16(len(digits))), digits...)
+	}
+	short := packet("12345")
+	kind, got, rest, err := Split(short, 0)
+	if err != nil || kind != KindIMEI || len(got) != len(short) || len(rest) != 0 {
+		t.Fatalf("Split short IMEI = (%v, %d bytes, rest %d, %v), want the whole IMEI packet", kind, len(got), len(rest), err)
+	}
+	for digits, ok := range map[string]bool{
+		"12345":             false,
+		"35209308145225":    false,
+		"352093081452251":   true,
+		"3520930814522510":  true,
+		"35209308145225101": false,
+	} {
+		_, err := IMEI(packet(digits))
+		if (err == nil) != ok {
+			t.Errorf("IMEI(%q) err = %v, want ok=%v", digits, err, ok)
+		}
+	}
+}

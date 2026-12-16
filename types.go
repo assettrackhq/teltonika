@@ -31,7 +31,7 @@ var (
 	ErrCRC      = errors.New("teltonika: CRC mismatch")
 	ErrCodec    = errors.New("teltonika: codec not handled here")
 	ErrCount    = errors.New("teltonika: record counts at head and tail disagree")
-	ErrIMEI     = errors.New("teltonika: IMEI is not ASCII digits")
+	ErrIMEI     = errors.New("teltonika: IMEI is not 15 or 16 ASCII digits")
 )
 
 // GPS is the GPS element as sent: coordinates in degrees × 10⁷, altitude in metres,

@@ -68,3 +68,10 @@ func TestSameIMEIReplacesSession(t *testing.T) {
 		t.Fatal("registry does not hold the second connection")
 	}
 }
+
+func TestShortIMEICloses(t *testing.T) {
+	srv := start(t, Config{})
+	conn := dial(t, srv)
+	send(t, conn, append([]byte{0x00, 0x05}, "12345"...))
+	closed(t, conn)
+}
