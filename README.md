@@ -27,7 +27,7 @@ srv := server.New(server.Config{
     OnAVL: func(s *server.Session, p *teltonika.AVL) error {
         for _, r := range p.Records {
             lat, lon := r.Degrees()
-            ignition, _ := r.IO(239)
+            ignition, _, _ := r.IO(239)
             log.Printf("%s at %f,%f, ignition %d", s.IMEI(), lat, lon, ignition)
         }
         return store(p) // the tracker gets its acknowledgement only when this is nil

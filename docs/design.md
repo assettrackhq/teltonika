@@ -237,7 +237,7 @@ Traccar reads a 16-byte group after N8 when its `teltonika.extended` setting is 
 (`TeltonikaProtocolDecoder.java:535-541`); some firmware sends it on Codec 8. This library
 takes it behind `Decoder.Group16`, off by default, the same switch.
 
-The fix: when latitude is `0x7FFFFFFF` Traccar replaces the position with the last
+Validity: when latitude is `0x7FFFFFFF` Traccar replaces the position with the last
 known one and marks it outdated, and it treats `satellites == 0` as invalid
 (`TeltonikaProtocolDecoder.java:482-490`). It also sets the position invalid when IO 69
 (GNSS status) is 2 or 4 (lines 223-228). The decoder here reports `Valid` as
@@ -426,7 +426,7 @@ the desk.
   header at 261 is five bytes where the layout needs nine. Those originals are rejection
   tests; where the record inside is worth decoding, a corrected copy sits beside the
   original under its own name. Where Traccar asserts a value (location of the FMB130 8E
-  vector at line 208, `eyeTemp1 = -11.87` at 212, `power = 12.873` on FTC880 at 229),
+  vector at line 209, `eyeTemp1 = -11.87` at 213, `power = 12.873` on FTC880 at 230),
   the raw integer is asserted here (`0xFB5D` = −1187, `0x3249` = 12873), and the scaled
   value separately.
 - `conformance/` decodes with `alim-zanibekov/teltonika` every valid vector of a codec both
