@@ -1,0 +1,55 @@
+name: Bug report
+description: The library decodes, encodes or answers something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The bytes are the bug report; everything else is context. If the frame crashes a
+        server, report it privately instead: see SECURITY.md.
+  - type: textarea
+    id: frame
+    attributes:
+      label: The packet, as hex
+      description: >
+        The whole packet exactly as it arrived on the wire: over TCP from the four zero bytes
+        of the preamble through the CRC, over UDP the whole datagram from its length field.
+      placeholder: 000000000000003608010000016B40D8EA30010000000000000000000000000000000105021503010101425E0F01F10000601A014E0000000000000000010000C7CF
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device model and firmware
+      placeholder: FMB920, firmware 03.29.00.Rev.04
+  - type: dropdown
+    id: codec
+    attributes:
+      label: Which codec the device sends
+      options:
+        - Codec 7
+        - Codec 8
+        - Codec 8 Extended
+        - Codec 16
+        - Codec 12 / 14 (commands)
+        - Codec 13 / 15 (device messages)
+        - Not sure
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - TCP
+        - UDP
+  - type: input
+    id: version
+    attributes:
+      label: Library version or commit
+      placeholder: v0.1.0

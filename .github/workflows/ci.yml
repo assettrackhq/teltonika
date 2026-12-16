@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          # There is no go.sum to key a cache on, and the default lookup only
+          # warns when it cannot find one.
+          cache: false
+      # The claim on the front page of the README, checked rather than trusted:
+      # a dependency cannot arrive without a go.sum next to the library.
+      - name: no dependencies
+        run: test ! -f go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...

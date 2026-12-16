@@ -1,0 +1,23 @@
+teltonika
+Copyright 2026 Asset Track
+
+This product includes software developed at Asset Track
+(https://github.com/assettrackhq).
+
+The wire layout of the codecs, the framing over TCP and UDP and the AVL ID list were read
+from the Teltonika wiki (https://wiki.teltonika-gps.com), the Codec page and the "Data
+Sending Parameters ID" page of each model.
+
+Where the wiki is silent (Codec 7, the Codec 12 photo transfer, the keep-alive byte, how
+IO IDs differ between device families), the layout was read from traccar/traccar
+(https://github.com/traccar/traccar), which is licensed under the Apache License 2.0. The
+test vectors in testdata/traccar/ will be hex strings taken from its
+TeltonikaProtocolDecoderTest and TeltonikaProtocolEncoderTest. No code from it is
+included here.
+
+How devices behave on a connection was read from flespi's public documentation
+(https://flespi.com/protocols/teltonika). No code from it is included here.
+
+The library itself has no dependencies. The conformance module under conformance/
+will test it against alim-zanibekov/teltonika, which is licensed under the MIT License;
+that code is a test dependency and is not distributed with this library.
