@@ -431,7 +431,9 @@ the desk.
   value separately.
 - `conformance/` decodes with `alim-zanibekov/teltonika` every valid vector of a codec both
   libraries support and compares records, so a disagreement between two independent
-  decoders is a failing test. Which codecs that is gets written down when the module is.
+  decoders is a failing test: Codec 8, 8 Extended and 16 records, Codec 12 to 15
+  messages. Codec 7, Codec 12 photos and Codec 13 with a type other than 0x06 are not
+  read by the other library.
 - Fuzzing over the TCP framer, the record decoder and the UDP header: no panic, no
   allocation sized by a declared length.
 

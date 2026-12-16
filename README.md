@@ -142,14 +142,16 @@ grow.
 
 ## Tests
 
-Tests will replay the Teltonika wiki's Codec page examples and the 61 inputs in
+Tests replay the Teltonika wiki's Codec page examples and the 61 inputs in
 Traccar's decoder test, asserting the same raw values Traccar asserts. Nine of Traccar's
 inputs and two of the wiki's carry a wrong CRC or a length that does not match, which
 neither source checks; those are kept as tests that the packet is refused.
-`conformance/` will be a module of its own that decodes every valid vector with
+`conformance/` is a module of its own that decodes every valid vector with
 [alim-zanibekov/teltonika](https://github.com/alim-zanibekov/teltonika), an independent
 MIT implementation, and compares the records, so a disagreement between two decoders is a
-failing test. It is separate so that this library keeps no dependencies:
+failing test. It covers Codec 8, 8 Extended and 16 records and Codec 12 to 15 messages;
+Codec 7 and Codec 12 photos are left out because the other library does not read them.
+It is separate so that this library keeps no dependencies:
 
 ```bash
 cd conformance && go test ./...
