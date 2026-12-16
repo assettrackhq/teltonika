@@ -115,7 +115,7 @@ Traccar for each:
 | Package | What is in it |
 |---|---|
 | `teltonika` | CRC-16/IBM, TCP and UDP framing, AVL records in Codec 7, 8, 8 Extended and 16, the GPRS messages of Codec 12 to 15, the photo chunks of Codec 12. No sockets. |
-| `teltonika/server` | The platform side: the IMEI handshake, the acknowledgement once your handler returns, the UDP packet-ID echo, commands that wait for the answer, the `0xFF` keep-alive. |
+| `teltonika/server` | The platform side: the IMEI handshake, the acknowledgement once your handler returns, the UDP packet-ID echo, commands that wait for the answer, camera stills fetched chunk by chunk, the `0xFF` keep-alive. |
 | `teltonika/ids` | The AVL ID list by model. Imports nothing from the root. |
 | `cmd/fake-tracker` | A tracker that does not exist: it sends its IMEI, replays a capture or drives a generated route in Codec 8 Extended, resends what is not acknowledged, and answers Codec 12 commands. It is how a platform is tried before hardware arrives. |
 

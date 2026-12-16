@@ -27,6 +27,7 @@ const (
 // connection. Zero durations and sizes take the defaults above.
 type Config struct {
 	TCP          string // address for ListenAndServe, e.g. ":5027"
+	UDP          string // address for ListenAndServeUDP
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	MaxPacket    int
