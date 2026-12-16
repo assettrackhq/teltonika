@@ -23,10 +23,8 @@ func SplitUDP(h *UDPHeader, dgram []byte) (data []byte, err error) {
 		return nil, ErrLength
 	}
 	imei := dgram[8 : 8+il]
-	for _, c := range imei {
-		if c < '0' || c > '9' {
-			return nil, ErrIMEI
-		}
+	if !validIMEI(imei) {
+		return nil, ErrIMEI
 	}
 	data = dgram[8+il:]
 	if len(data) < 3 {

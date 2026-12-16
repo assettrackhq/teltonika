@@ -81,7 +81,7 @@ func AppendMessage(dst []byte, m *Message) []byte {
 // left-padded with a zero digit.
 func PackIMEI(imei string) ([8]byte, error) {
 	var b [8]byte
-	if len(imei) != 15 && len(imei) != 16 {
+	if !validIMEI(imei) {
 		return b, ErrIMEI
 	}
 	digits := make([]byte, 0, 16)
@@ -89,11 +89,7 @@ func PackIMEI(imei string) ([8]byte, error) {
 		digits = append(digits, 0)
 	}
 	for i := 0; i < len(imei); i++ {
-		c := imei[i]
-		if c < '0' || c > '9' {
-			return b, ErrIMEI
-		}
-		digits = append(digits, c-'0')
+		digits = append(digits, imei[i]-'0')
 	}
 	for i := range b {
 		b[i] = digits[2*i]<<4 | digits[2*i+1]

@@ -81,7 +81,8 @@ Encoding appends into the caller's slice.
 
 The first packet on a connection is the IMEI: a `u16` length, then that many ASCII digits.
 `000F333536333037303432343431303133` is IMEI 356307042441013. The server answers one byte,
-`0x01` to accept and `0x00` to refuse.
+`0x01` to accept and `0x00` to refuse. An IMEI that is not 15 or 16 digits (an IMEISV is 16,
+and Codec 14 carries both) closes the connection without an answer, over UDP drops the datagram.
 
 Every packet after it:
 

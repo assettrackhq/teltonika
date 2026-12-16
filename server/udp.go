@@ -19,7 +19,9 @@ func (s *Server) ListenAndServeUDP() error {
 // an IMEI from an address no session holds for that IMEI is offered to Accept and, once
 // accepted, starts a session for the address; every later datagram from it goes to that
 // session. A datagram without an IMEI is taken only from an address a session holds.
-// Accept runs on the goroutine that reads the socket, so it must not block. ServeUDP
+// Accept runs on the goroutine that reads the socket, so it must not block. The source
+// address of a datagram is not proven, so without Accept or Config.MaxConns anyone who
+// can reach the port opens sessions, each held for Config.ReadTimeout. ServeUDP
 // returns nil once the server is shut down, and the socket's error otherwise.
 func (s *Server) ServeUDP(pc net.PacketConn) error {
 	s.mu.Lock()

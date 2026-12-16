@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"time"
 )
 
 // Server accepts tracker connections and keeps a session per accepted IMEI.
@@ -41,7 +42,8 @@ func (s *Server) ListenAndServe() error {
 }
 
 // Serve takes ownership of l and serves connections from it. It returns nil once the
-// server is shut down, and the listener's error otherwise.
+// server is shut down and net.ErrClosed when l is closed by someone else; any other
+// accept error is logged and retried.
 func (s *Server) Serve(l net.Listener) error {
 	s.mu.Lock()
 	if s.closed {
@@ -51,18 +53,24 @@ func (s *Server) Serve(l net.Listener) error {
 	}
 	s.listener = l
 	s.mu.Unlock()
+	var pause time.Duration
 	for {
 		conn, err := l.Accept()
 		if err != nil {
 			if s.isClosed() {
 				return nil
 			}
-			var ne net.Error
-			if errors.As(err, &ne) && ne.Timeout() {
-				continue
+			if errors.Is(err, net.ErrClosed) {
+				return err
 			}
-			return err
+			// Any other error, EMFILE among them, may pass: stopping here would leave every
+			// tracker unserved until a restart. The pause grows as net/http's does.
+			pause = min(max(2*pause, 5*time.Millisecond), time.Second)
+			s.cfg.Logger.Warn("teltonika: accept failed", "err", err, "retry", pause)
+			time.Sleep(pause)
+			continue
 		}
+		pause = 0
 		if sess := s.track(conn); sess != nil {
 			go s.serve(sess, conn)
 		}
@@ -77,6 +85,11 @@ func (s *Server) serve(sess *Session, conn net.Conn) {
 // finish ends a session once its goroutine has stopped reading.
 func (s *Server) finish(sess *Session, err error) {
 	_ = sess.link.Close()
+	sess.cmu.Lock()
+	if p := sess.pending; p != nil && p.late != nil {
+		p.late.Stop()
+	}
+	sess.cmu.Unlock()
 	close(sess.done)
 	s.untrack(sess)
 	if sess.joined && s.cfg.OnClose != nil {
