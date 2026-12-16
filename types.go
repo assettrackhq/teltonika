@@ -105,10 +105,12 @@ type Message struct {
 	Payload   []byte
 }
 
-// PhotoChunk is one chunk of a camera still sent over Codec 12 type 0x0D. Data aliases
-// the packet.
+// PhotoChunk is a camera still's header or one of its chunks, sent over Codec 12 type
+// 0x0D. A header sets ID and Size; a chunk sets ID, Offset and Data, which aliases the
+// packet.
 type PhotoChunk struct {
 	ID     uint32
+	Size   int32
 	Offset int32
 	Data   []byte
 }
