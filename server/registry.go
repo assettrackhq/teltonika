@@ -1,0 +1,51 @@
+package server
+
+import (
+	"net"
+	"time"
+)
+
+// track registers a new connection, or closes it when the server is closed or full. The
+// WaitGroup is added under the same lock that Close takes, so Shutdown never waits on a
+// connection it did not close.
+func (s *Server) track(conn net.Conn) *Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || (s.cfg.MaxConns > 0 && len(s.conns) >= s.cfg.MaxConns) {
+		_ = conn.Close()
+		return nil
+	}
+	sess := &Session{srv: s, conn: conn, since: time.Now(), wbuf: make([]byte, 0, 64)}
+	s.conns[sess] = struct{}{}
+	s.wg.Add(1)
+	return sess
+}
+
+func (s *Server) untrack(sess *Session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.conns, sess)
+	if s.sessions[sess.imei] == sess {
+		delete(s.sessions, sess.imei)
+	}
+}
+
+// join makes sess the session for its IMEI and closes the connection it replaces: a
+// tracker that reconnects before its old link timed out is the same device.
+func (s *Server) join(sess *Session) {
+	s.mu.Lock()
+	old := s.sessions[sess.imei]
+	s.sessions[sess.imei] = sess
+	s.mu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+}
+
+// Session returns the open session for an IMEI.
+func (s *Server) Session(imei string) (*Session, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sess, ok := s.sessions[imei]
+	return sess, ok
+}
