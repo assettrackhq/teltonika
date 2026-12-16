@@ -102,3 +102,33 @@ func TestOutOfRangeIDLeftOut(t *testing.T) {
 		t.Fatal("124451 from the wiki must not wrap into id 58915")
 	}
 }
+
+func TestScaleBLETemperatureWidth(t *testing.T) {
+	for _, id := range []uint16{701, 704} {
+		row, ok := Lookup("FMC650", id)
+		if !ok {
+			t.Fatalf("FMC650 %d not found", id)
+		}
+		if got := Scale(row, 0x0960, 2); math.Abs(got-24.0) > 1e-9 {
+			t.Errorf("Scale(%d, 2 bytes) = %v, want 24", id, got)
+		}
+		if got := Scale(row, 0xF6, 1); math.Abs(got-(-1.0)) > 1e-9 {
+			t.Errorf("Scale(%d, 1 byte) = %v, want -1", id, got)
+		}
+		if got := Scale(row, 0xFF9C, 2); math.Abs(got-(-1.0)) > 1e-9 {
+			t.Errorf("Scale(%d, 0xFF9C, 2) = %v, want -1", id, got)
+		}
+	}
+
+	row, ok := Lookup("FMB920", 66)
+	if !ok {
+		t.Fatal("FMB920 66 not found")
+	}
+	m := row.Multiplier
+	if m == 0 {
+		m = 1
+	}
+	if got := Scale(row, 5, 1); math.Abs(got-5*m) > 1e-9 {
+		t.Errorf("Scale(FMB920 66, 5, 1) = %v, want %v", got, 5*m)
+	}
+}
