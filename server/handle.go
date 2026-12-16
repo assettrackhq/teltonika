@@ -32,6 +32,11 @@ func (s *Session) handle(kind teltonika.Kind, pkt []byte) error {
 		s.bad(pkt, err)
 		return nil
 	}
+	return s.data(pkt, data)
+}
+
+// data answers one data field, whichever transport carried it.
+func (s *Session) data(pkt, data []byte) error {
 	switch data[0] {
 	case teltonika.Codec7, teltonika.Codec8, teltonika.Codec8E, teltonika.Codec16:
 		return s.records(pkt, data)
@@ -82,8 +87,13 @@ func (s *Session) records(pkt, data []byte) error {
 			return nil
 		}
 	}
-	n := uint32(len(s.avl.Records))
-	return s.write(func(b []byte) []byte { return teltonika.AppendAck(b, n) })
+	n := len(s.avl.Records)
+	return s.write(func(b []byte) []byte {
+		if p := s.udp; p != nil {
+			return teltonika.AppendUDPAck(b, p.pid, p.aid, uint8(n))
+		}
+		return teltonika.AppendAck(b, uint32(n))
+	})
 }
 
 func (s *Session) bad(pkt []byte, err error) {

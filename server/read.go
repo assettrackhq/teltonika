@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net"
 	"time"
 
 	"github.com/assettrackhq/teltonika"
@@ -9,7 +10,7 @@ import (
 const readChunk = 4 << 10
 
 // run reads packets until the connection fails, and returns why.
-func (s *Session) run() error {
+func (s *Session) run(conn net.Conn) error {
 	cfg := s.srv.cfg
 	buf := make([]byte, 0, readChunk)
 	for {
@@ -28,10 +29,10 @@ func (s *Session) run() error {
 			buf = buf[:copy(buf, rest)]
 		}
 		buf = room(buf, cfg.MaxPacket+readChunk)
-		if err := s.conn.SetReadDeadline(time.Now().Add(cfg.ReadTimeout)); err != nil {
+		if err := conn.SetReadDeadline(time.Now().Add(cfg.ReadTimeout)); err != nil {
 			return err
 		}
-		n, err := s.conn.Read(buf[len(buf):cap(buf)])
+		n, err := conn.Read(buf[len(buf):cap(buf)])
 		buf = buf[:len(buf)+n]
 		if err != nil {
 			return err

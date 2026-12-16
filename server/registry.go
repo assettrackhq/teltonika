@@ -1,21 +1,18 @@
 package server
 
-import (
-	"net"
-	"time"
-)
+import "time"
 
-// track registers a new connection, or closes it when the server is closed or full. The
+// track registers a new connection or UDP peer, or closes it when the server is closed or full. The
 // WaitGroup is added under the same lock that Close takes, so Shutdown never waits on a
 // connection it did not close.
-func (s *Server) track(conn net.Conn) *Session {
+func (s *Server) track(l link) *Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || (s.cfg.MaxConns > 0 && len(s.conns) >= s.cfg.MaxConns) {
-		_ = conn.Close()
+		_ = l.Close()
 		return nil
 	}
-	sess := &Session{srv: s, conn: conn, since: time.Now(), wbuf: make([]byte, 0, 64), slot: make(chan struct{}, 1), done: make(chan struct{})}
+	sess := &Session{srv: s, link: l, since: time.Now(), wbuf: make([]byte, 0, 64), slot: make(chan struct{}, 1), done: make(chan struct{})}
 	s.conns[sess] = struct{}{}
 	s.wg.Add(1)
 	return sess
@@ -27,6 +24,9 @@ func (s *Server) untrack(sess *Session) {
 	delete(s.conns, sess)
 	if s.sessions[sess.imei] == sess {
 		delete(s.sessions, sess.imei)
+	}
+	if p := sess.udp; p != nil && s.peers[p.key] == sess {
+		delete(s.peers, p.key)
 	}
 }
 

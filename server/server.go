@@ -13,8 +13,10 @@ type Server struct {
 
 	mu       sync.Mutex
 	listener net.Listener
+	packet   net.PacketConn
 	conns    map[*Session]struct{} // every open connection, before and after the handshake
 	sessions map[string]*Session   // accepted IMEIs only
+	peers    map[string]*Session   // UDP sessions by remote address
 	closed   bool
 	wg       sync.WaitGroup
 }
@@ -25,6 +27,7 @@ func New(cfg Config) *Server {
 		cfg:      cfg.withDefaults(),
 		conns:    map[*Session]struct{}{},
 		sessions: map[string]*Session{},
+		peers:    map[string]*Session{},
 	}
 }
 
@@ -61,15 +64,19 @@ func (s *Server) Serve(l net.Listener) error {
 			return err
 		}
 		if sess := s.track(conn); sess != nil {
-			go s.serve(sess)
+			go s.serve(sess, conn)
 		}
 	}
 }
 
-func (s *Server) serve(sess *Session) {
+func (s *Server) serve(sess *Session, conn net.Conn) {
 	defer s.wg.Done()
-	err := sess.run()
-	_ = sess.conn.Close()
+	s.finish(sess, sess.run(conn))
+}
+
+// finish ends a session once its goroutine has stopped reading.
+func (s *Server) finish(sess *Session, err error) {
+	_ = sess.link.Close()
 	close(sess.done)
 	s.untrack(sess)
 	if sess.joined && s.cfg.OnClose != nil {
@@ -104,7 +111,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 }
 
-// Close stops accepting and closes every connection without waiting for them.
+// Close stops accepting, closes the UDP socket and every connection without waiting for
+// them.
 func (s *Server) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -112,7 +120,7 @@ func (s *Server) Close() error {
 		return nil
 	}
 	s.closed = true
-	l := s.listener
+	l, pc := s.listener, s.packet
 	open := make([]*Session, 0, len(s.conns))
 	for sess := range s.conns {
 		open = append(open, sess)
@@ -121,10 +129,14 @@ func (s *Server) Close() error {
 	for _, sess := range open {
 		_ = sess.Close()
 	}
-	if l == nil {
-		return nil
+	var err error
+	if pc != nil {
+		err = pc.Close()
 	}
-	return l.Close()
+	if l != nil {
+		err = errors.Join(l.Close(), err)
+	}
+	return err
 }
 
 func (s *Server) isClosed() bool {
