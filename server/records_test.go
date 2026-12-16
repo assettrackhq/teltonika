@@ -51,7 +51,7 @@ func TestBadPacketsGetNoAnswer(t *testing.T) {
 		want error
 	}{
 		{"crc", broken, teltonika.ErrCRC},
-		{"codec12", vector(t, "codec12-getinfo"), teltonika.ErrCodec},
+		{"codec", teltonika.AppendData(nil, []byte{0x11, 0x01, 0x05, 0, 0, 0, 0}), teltonika.ErrCodec},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -15,7 +15,7 @@ func (s *Server) track(conn net.Conn) *Session {
 		_ = conn.Close()
 		return nil
 	}
-	sess := &Session{srv: s, conn: conn, since: time.Now(), wbuf: make([]byte, 0, 64)}
+	sess := &Session{srv: s, conn: conn, since: time.Now(), wbuf: make([]byte, 0, 64), slot: make(chan struct{}, 1), done: make(chan struct{})}
 	s.conns[sess] = struct{}{}
 	s.wg.Add(1)
 	return sess

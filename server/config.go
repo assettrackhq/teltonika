@@ -16,6 +16,9 @@ const (
 	DefaultWriteTimeout = 10 * time.Second
 	// DefaultMaxPacket is the largest packet read, as Traccar's MAX_FRAME_LENGTH_LARGE.
 	DefaultMaxPacket = 32 << 10
+	// DefaultLateAnswer is how long a session waits for the answer to a timed-out command
+	// before closing the connection; see Session.Command.
+	DefaultLateAnswer = 60 * time.Second
 )
 
 // Config says where the server listens, how long it waits, and what it does with each
@@ -28,12 +31,14 @@ type Config struct {
 	MaxConns     int // 0 means no limit; a connection over the limit is closed at once
 	Decoder      teltonika.Decoder
 	Logger       *slog.Logger
+	LateAnswer   time.Duration
 
 	Accept      func(imei string, addr net.Addr) bool   // nil accepts every IMEI
 	OnOpen      func(*Session)                          // after Accept, before the device hears 0x01
 	OnAVL       func(*Session, *teltonika.AVL) error    // nil → ACK; the AVL is valid only until it returns
 	OnBadPacket func(s *Session, raw []byte, err error) // raw is valid only until it returns
 	OnClose     func(*Session, error)                   // for every session OnOpen was called for
+	OnText      func(*Session, *teltonika.Message)      // Codec 13 and 15, and a 12 or 14 no command waits for; m is valid only until it returns
 }
 
 func (c Config) withDefaults() Config {
@@ -48,6 +53,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.Logger == nil {
 		c.Logger = slog.Default()
+	}
+	if c.LateAnswer <= 0 {
+		c.LateAnswer = DefaultLateAnswer
 	}
 	return c
 }

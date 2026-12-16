@@ -70,6 +70,7 @@ func (s *Server) serve(sess *Session) {
 	defer s.wg.Done()
 	err := sess.run()
 	_ = sess.conn.Close()
+	close(sess.done)
 	s.untrack(sess)
 	if sess.joined && s.cfg.OnClose != nil {
 		s.cfg.OnClose(sess, err)

@@ -23,6 +23,12 @@ type Session struct {
 	avl  teltonika.AVL
 	wmu  sync.Mutex
 	wbuf []byte
+
+	amu     sync.Mutex    // held from an AVL packet's arrival to its ack, and through the handshake
+	slot    chan struct{} // capacity 1: the command in flight
+	done    chan struct{} // closed when the connection's goroutine ends
+	cmu     sync.Mutex
+	pending *pending // guarded by cmu
 }
 
 // IMEI is the device's IMEI, empty before the handshake.

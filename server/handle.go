@@ -33,8 +33,11 @@ func (s *Session) handle(kind teltonika.Kind, pkt []byte) error {
 		return nil
 	}
 	switch data[0] {
-	case teltonika.Codec8, teltonika.Codec8E, teltonika.Codec16:
+	case teltonika.Codec7, teltonika.Codec8, teltonika.Codec8E, teltonika.Codec16:
 		return s.records(pkt, data)
+	case teltonika.Codec12, teltonika.Codec13, teltonika.Codec14, teltonika.Codec15:
+		s.message(pkt, data)
+		return nil
 	}
 	s.bad(pkt, teltonika.ErrCodec)
 	return nil
@@ -43,6 +46,8 @@ func (s *Session) handle(kind teltonika.Kind, pkt []byte) error {
 // handshake answers the IMEI packet with 0x01 or 0x00. A refused device is closed at
 // once rather than left to time out, so the slot is free for its next try.
 func (s *Session) handshake(pkt []byte) error {
+	s.amu.Lock()
+	defer s.amu.Unlock()
 	imei, err := teltonika.IMEI(pkt)
 	if err != nil {
 		return err
@@ -64,6 +69,8 @@ func (s *Session) handshake(pkt []byte) error {
 // records decodes an AVL packet and acknowledges it only after OnAVL accepts it; on any
 // failure nothing is written, and the device sends the packet again.
 func (s *Session) records(pkt, data []byte) error {
+	s.amu.Lock()
+	defer s.amu.Unlock()
 	cfg := s.srv.cfg
 	if err := cfg.Decoder.Decode(&s.avl, data); err != nil {
 		s.bad(pkt, err)
