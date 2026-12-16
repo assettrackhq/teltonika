@@ -1,0 +1,86 @@
+package server
+
+import (
+	"errors"
+
+	"github.com/assettrackhq/teltonika"
+)
+
+// ErrUnexpected is a packet that does not belong where it arrived: data before the IMEI,
+// or a second IMEI on an accepted connection.
+var ErrUnexpected = errors.New("teltonika/server: packet out of place")
+
+var errRefused = errors.New("teltonika/server: IMEI refused")
+
+// handle answers one packet. An error closes the connection.
+func (s *Session) handle(kind teltonika.Kind, pkt []byte) error {
+	switch kind {
+	case teltonika.KindKeepAlive:
+		return nil
+	case teltonika.KindIMEI:
+		if s.joined {
+			s.bad(pkt, ErrUnexpected)
+			return nil
+		}
+		return s.handshake(pkt)
+	}
+	if !s.joined {
+		return ErrUnexpected
+	}
+	data, err := teltonika.Data(pkt)
+	if err != nil {
+		s.bad(pkt, err)
+		return nil
+	}
+	switch data[0] {
+	case teltonika.Codec8, teltonika.Codec8E, teltonika.Codec16:
+		return s.records(pkt, data)
+	}
+	s.bad(pkt, teltonika.ErrCodec)
+	return nil
+}
+
+// handshake answers the IMEI packet with 0x01 or 0x00. A refused device is closed at
+// once rather than left to time out, so the slot is free for its next try.
+func (s *Session) handshake(pkt []byte) error {
+	imei, err := teltonika.IMEI(pkt)
+	if err != nil {
+		return err
+	}
+	cfg := s.srv.cfg
+	if cfg.Accept != nil && !cfg.Accept(imei, s.RemoteAddr()) {
+		_ = s.write(func(b []byte) []byte { return append(b, 0x00) })
+		return errRefused
+	}
+	s.imei = imei
+	s.joined = true
+	s.srv.join(s)
+	if cfg.OnOpen != nil {
+		cfg.OnOpen(s)
+	}
+	return s.write(func(b []byte) []byte { return append(b, 0x01) })
+}
+
+// records decodes an AVL packet and acknowledges it only after OnAVL accepts it; on any
+// failure nothing is written, and the device sends the packet again.
+func (s *Session) records(pkt, data []byte) error {
+	cfg := s.srv.cfg
+	if err := cfg.Decoder.Decode(&s.avl, data); err != nil {
+		s.bad(pkt, err)
+		return nil
+	}
+	if cfg.OnAVL != nil {
+		if err := cfg.OnAVL(s, &s.avl); err != nil {
+			cfg.Logger.Debug("teltonika: records not acknowledged", "imei", s.imei, "err", err)
+			return nil
+		}
+	}
+	n := uint32(len(s.avl.Records))
+	return s.write(func(b []byte) []byte { return teltonika.AppendAck(b, n) })
+}
+
+func (s *Session) bad(pkt []byte, err error) {
+	if fn := s.srv.cfg.OnBadPacket; fn != nil {
+		fn(s, pkt, err)
+	}
+}
