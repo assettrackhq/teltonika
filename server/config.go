@@ -19,6 +19,8 @@ const (
 	// DefaultLateAnswer is how long a session waits for the answer to a timed-out command
 	// before closing the connection; see Session.Command.
 	DefaultLateAnswer = 60 * time.Second
+	// DefaultPhotoChunk is how many bytes of a still each request asks for, as Traccar.
+	DefaultPhotoChunk = 2048
 )
 
 // Config says where the server listens, how long it waits, and what it does with each
@@ -32,13 +34,15 @@ type Config struct {
 	Decoder      teltonika.Decoder
 	Logger       *slog.Logger
 	LateAnswer   time.Duration
+	PhotoChunk   uint16 // bytes asked for per photo request
 
-	Accept      func(imei string, addr net.Addr) bool   // nil accepts every IMEI
-	OnOpen      func(*Session)                          // after Accept, before the device hears 0x01
-	OnAVL       func(*Session, *teltonika.AVL) error    // nil → ACK; the AVL is valid only until it returns
-	OnBadPacket func(s *Session, raw []byte, err error) // raw is valid only until it returns
-	OnClose     func(*Session, error)                   // for every session OnOpen was called for
-	OnText      func(*Session, *teltonika.Message)      // Codec 13 and 15, and a 12 or 14 no command waits for; m is valid only until it returns
+	Accept       func(imei string, addr net.Addr) bool       // nil accepts every IMEI
+	OnOpen       func(*Session)                              // after Accept, before the device hears 0x01
+	OnAVL        func(*Session, *teltonika.AVL) error        // nil → ACK; the AVL is valid only until it returns
+	OnBadPacket  func(s *Session, raw []byte, err error)     // raw is valid only until it returns
+	OnPhotoChunk func(*Session, *teltonika.PhotoChunk) error // header (Size set) and every chunk; Data is valid only until it returns; an error stops the still
+	OnClose      func(*Session, error)                       // for every session OnOpen was called for
+	OnText       func(*Session, *teltonika.Message)          // Codec 13 and 15, and a 12 or 14 no command waits for; m is valid only until it returns
 }
 
 func (c Config) withDefaults() Config {
@@ -56,6 +60,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.LateAnswer <= 0 {
 		c.LateAnswer = DefaultLateAnswer
+	}
+	if c.PhotoChunk == 0 {
+		c.PhotoChunk = DefaultPhotoChunk
 	}
 	return c
 }

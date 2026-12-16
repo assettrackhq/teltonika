@@ -111,6 +111,10 @@ func (s *Session) message(pkt, data []byte) {
 		s.bad(pkt, err)
 		return
 	}
+	if m.Codec == teltonika.Codec12 && m.Type == teltonika.TypePhoto && s.srv.cfg.OnPhotoChunk != nil {
+		s.photo(pkt, &m)
+		return
+	}
 	if (m.Codec == teltonika.Codec12 && m.Type != teltonika.TypePhoto) || m.Codec == teltonika.Codec14 {
 		s.cmu.Lock()
 		p := s.pending
