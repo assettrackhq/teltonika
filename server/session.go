@@ -29,6 +29,7 @@ type Session struct {
 	done    chan struct{} // closed when the connection's goroutine ends
 	cmu     sync.Mutex
 	pending *pending // guarded by cmu
+	shot    photo    // the still being fetched; read goroutine only
 }
 
 // IMEI is the device's IMEI, empty before the handshake.
