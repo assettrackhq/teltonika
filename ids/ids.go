@@ -68,6 +68,10 @@ func Scale(r Row, raw uint64, length int) float64 {
 	if m == 0 {
 		m = 1
 	}
+	if length == 1 && r.ID >= 701 && r.ID <= 704 && strings.HasPrefix(r.Name, "BLE Temperature") {
+		// The FMC650 page: a one-byte BLE sensor's temperature is in tenths, a two-byte one's in hundredths.
+		m = 0.1
+	}
 	return v * m
 }
 
